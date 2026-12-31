@@ -12,4 +12,5 @@ Sends one email to everyone in a list, from a Gmail account.
 4. Write `SUBJECT` and `BODY` at the top of `masem.py`. `{name}` becomes each person's name.
 5. `python masem.py`
 
-If an address fails, the rest are still sent, and the failed ones are printed. Git ignores `.env` and `temp.csv`.
+If an address fails, the rest are still sent. Everyone who was not reached is saved in `temp_not_sent.csv`:
+correct it, rename it to `temp.csv` and run again. Git ignores `.env` and both lists.
