@@ -1,49 +1,56 @@
 import csv
 import os
 import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
+from email.message import EmailMessage
 
-from dotenv import load_dotenv
-
-load_dotenv()
-
-S_EM = os.getenv("S_USER_EM")
-S_AP = os.getenv("S_USER_AP")
-
-# the subject for the email is filled inside the placeholder
+# Fill these in. {name} in the body becomes the person's name.
 SUBJECT = "..."
-
-# the body for  the email is filled inside the placeholder
 BODY = "..."
 
-# Server Settings
-server = smtplib.SMTP("smtp.gmail.com", 587)
-server.starttls()
-server.login(S_EM, S_AP)
 
-# From a csv file import recipients
+def send_all(server, sender, recipients):
+    """Send to everyone, and return the addresses that failed with the reason."""
+    failed = []
+    for row in recipients:
+        email = (row["email"] or "").strip()
+        name = (row["name"] or "").strip() or "there"
+        if not email:
+            continue
 
-with open("temp.csv", newline="", encoding="utf-8") as f:
-    for row in csv.DictReader(f):
-        # Take emails from the file.
-        email = row["email"].strip()
-        name = row["name"].strip() or "..."
+        msg = EmailMessage()
+        try:
+            msg["From"] = sender
+            msg["To"] = email
+            msg["Subject"] = SUBJECT
+            msg.set_content(BODY.replace("{name}", name))
+            server.send_message(msg)
+        except (smtplib.SMTPResponseException, smtplib.SMTPRecipientsRefused, ValueError) as err:
+            # One bad address must not stop the rest
+            failed.append((email, err))
+            print(f"FAILED  {email}: {err}")
+        else:
+            print(f"Sent to {name} | {email}")
+    return failed
 
-        msg = MIMEMultipart()
 
-        msg["From"] = S_EM
-        #        print("From" , msg['From'])
-        msg["To"] = email
-        #        print("To", msg['To'])
-        msg["Subject"] = SUBJECT
+def main():
+    from dotenv import load_dotenv
 
-        msg.attach(MIMEText(BODY.format(name=name), "plain"))
-        print(msg)
+    load_dotenv()
+    if "..." in (SUBJECT, BODY):
+        raise SystemExit("Fill in SUBJECT and BODY at the top of masem.py first.")
 
-        server.sendmail(S_EM, email, msg.as_string())
+    sender = os.environ["S_USER_EM"]
+    with open("temp.csv", newline="", encoding="utf-8-sig") as f:
+        recipients = list(csv.DictReader(f))
 
-        print(f"Sent email to {name} | {email} ")
+    with smtplib.SMTP("smtp.gmail.com", 587) as server:
+        server.starttls()
+        server.login(sender, os.environ["S_USER_AP"])
+        failed = send_all(server, sender, recipients)
 
-# server.quit()
-print("Finished Emailing")
+    print(f"Finished. {len(failed)} failed.")
+
+
+if __name__ == "__main__":
+    main()
